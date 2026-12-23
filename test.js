@@ -11,14 +11,14 @@ for (const id of SEANCES.flatMap(s => s.circuit.flat())) {
   assert.equal(TEMPS[NIVEAUX[id][0]].length, 3);
 }
 assert.equal(construire({ numero: 0, palier: 0, niveaux: { chaise: 3 } }).etapes.find(e => e.id === 'chaise').duree, 45);
-const tibias = Object.keys(EXOS).filter(id => EXOS[id].tibia);
+const debout = Object.keys(EXOS).filter(id => EXOS[id].jambes);
 const durees = PALIERS.map((_, palier) => construire({ numero: 0, palier }).minutes);
 assert.deepEqual(durees, [15, 15, 20, 20, 25, 30]);
 for (let numero = 0; numero < SEANCES.length; numero++)
   for (let palier = 0; palier < PALIERS.length; palier++)
     for (const courte of [false, true]) {
-      const s = construire({ numero, palier, courte, interdits: tibias });
-      for (const e of s.etapes) assert.ok(EXOS[e.id] && !tibias.includes(e.id), e.id);
+      const s = construire({ numero, palier, courte, interdits: debout });
+      for (const e of s.etapes) assert.ok(EXOS[e.id] && !debout.includes(e.id), e.id);
     }
 assert.equal(construire({ numero: 0, palier: 0, courte: true }).minutes, 5);
 assert.ok(!construire({ numero: 0, palier: 1 }).etapes.some(e => e.id === 'pont'), 'pas de sol avant le palier 3');

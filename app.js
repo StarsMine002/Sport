@@ -33,7 +33,7 @@ function bienvenue() {
     <label>Ton poids aujourd’hui (kg)<input id="poids" inputmode="decimal"></label>
     <label>Le poids que tu vises (kg)<input id="but" inputmode="decimal"></label>
     <div class="alerte"><b>Arrête-toi</b> si tu as mal à la poitrine, la tête qui tourne ou un essoufflement anormal.
-      Avec des douleurs aux tibias, vois un médecin avant ou au début.</div>
+      En cas de douleur, vois un médecin.</div>
     <button class="gros" data-a="ok">C’est parti</button>
     <button data-a="importer">J’ai une sauvegarde</button>`,
   {
@@ -130,7 +130,7 @@ function dessinerEtape() {
     ${e.niveau ? `<p class="niveau"><b>Niveau ${e.niveau}</b> · ${e.duree} s, pause ${e.repos} s<br>${NIVEAUX[e.id][e.niveau]}</p>` : ''}
     <div id="chrono">${Math.ceil(cours.reste)}</div>
     <div class="rang"><button data-a="pause">${cours.pause ? 'Reprendre' : 'Pause'}</button><button data-a="suite">Suivant</button></div>
-    <button class="douleur" data-a="mal">J’ai mal au tibia</button>
+    <button class="douleur" data-a="mal">J’ai mal</button>
     <button class="discret" data-a="stop">Arrêter la séance</button>`,
   {
     pause(b) {

@@ -1,13 +1,25 @@
-import { EXOS, NIVEAUX, TEMPS, SEANCES, niveauDe, construire, ajuster, remplacant, dessin } from './plan.js';
+import { EXOS, NIVEAUX, SEANCES, niveauDe, tempsDe, construire, ajuster, remplacant } from './plan.js';
+import { animer } from './bonhomme.js';
 
 const CLE = 'sport-v1';
 const VIDE = { seances: [], pesees: [], but: null, palier: 0, faciles: 0, interdits: [], niveaux: {}, son: true };
+// Exercices de la version 1 : les niveaux fixés et les exercices retirés suivent leur nouveau nom
+const RENOMMES = { chaise: 'assisLit', pompesChaise: 'pompesLit', pompesMur: 'pompesLit', anges: 'dos' };
 const ecran = document.getElementById('ecran');
 let etat = lire();
 let cours = null; // séance en cours
 
+function adapter(d) {
+  const e = { ...VIDE, ...d }, nom = id => RENOMMES[id] ?? id;
+  e.interdits = [...new Set(e.interdits.map(nom))].filter(id => EXOS[id]);
+  e.niveaux = Object.fromEntries(Object.entries(e.niveaux).map(([id, n]) => [nom(id), n]).filter(([id]) => EXOS[id]));
+  return e;
+}
+// Les versions 5 min ne font pas avancer dans l'ordre des séances
+const numero = () => etat.seances.filter(s => !s.courte).length;
+
 function lire() {
-  try { return { ...VIDE, ...JSON.parse(localStorage.getItem(CLE)) }; }
+  try { return adapter(JSON.parse(localStorage.getItem(CLE))); }
   catch { return { ...VIDE }; }
 }
 function ecrire() { localStorage.setItem(CLE, JSON.stringify(etat)); }
@@ -51,8 +63,7 @@ function bienvenue() {
 function accueil() {
   cours = null;
   if (!etat.but) return bienvenue();
-  const n = etat.seances.length;
-  const s = construire({ numero: n, ...etat });
+  const s = construire({ ...etat, numero: numero() });
   const lundi = new Date(); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
   const semaine = etat.seances.filter(x => x.date >= jour(lundi)).length;
   const faite = etat.seances.some(x => x.date === jour());
@@ -72,11 +83,11 @@ function accueil() {
 }
 
 function apercu(courte) {
-  const s = construire({ ...etat, numero: etat.seances.length, courte });
+  const s = construire({ ...etat, numero: numero(), courte });
   const uniques = [...new Set(s.etapes.map(e => e.id))];
   afficher(`
     <h1>${s.nom} · ${s.minutes} min</h1>
-    <p>Il te faut : une chaise et un mur.</p>
+    <p>Il te faut : ton lit et un meuble solide.</p>
     <ol>${uniques.map(id => {
       const e = s.etapes.find(x => x.id === id && x.niveau);
       return `<li>${EXOS[id].nom}${e ? `<br><span class="doux">niveau ${e.niveau} · ${e.duree} s, pause ${e.repos} s</span>` : ''}</li>`;
@@ -115,6 +126,9 @@ function suivant() {
   dessinerEtape();
 }
 
+const erreurs = id => `<ul class="erreurs">${EXOS[id].erreurs.map(([non, oui]) =>
+  `<li><span class="non">✗ ${non}</span> <span class="oui">→ ✓ ${oui}</span></li>`).join('')}</ul>`;
+
 function dessinerEtape() {
   // Au repos, on montre déjà l'exercice suivant
   const e = cours.etapes[cours.phase === 'repos' ? cours.i + 1 : cours.i];
@@ -123,13 +137,13 @@ function dessinerEtape() {
   afficher(`
     <p class="doux">${e.partie} · ${cours.i + 1}/${cours.etapes.length}</p>
     <progress max="${cours.etapes.length}" value="${cours.i}"></progress>
-    <p class="phase ${cours.phase}">${titre}</p>
-    <h2>${x.nom}</h2>
-    <div class="dessins">${dessin(e.id)}</div>
+    <div class="tete"><div><p class="phase ${cours.phase}">${titre}</p><h2>${x.nom}</h2></div>
+      <div id="chrono">${Math.ceil(cours.reste)}</div></div>
+    <div class="dessins"></div>
+    ${erreurs(e.id)}
+    <div class="rang"><button data-a="pause">${cours.pause ? 'Reprendre' : 'Pause'}</button><button data-a="suite">Suivant</button></div>
     <p>${x.aide}</p>
     ${e.niveau ? `<p class="niveau"><b>Niveau ${e.niveau}</b> · ${e.duree} s, pause ${e.repos} s<br>${NIVEAUX[e.id][e.niveau]}</p>` : ''}
-    <div id="chrono">${Math.ceil(cours.reste)}</div>
-    <div class="rang"><button data-a="pause">${cours.pause ? 'Reprendre' : 'Pause'}</button><button data-a="suite">Suivant</button></div>
     <button class="douleur" data-a="mal">J’ai mal</button>
     <button class="discret" data-a="stop">Arrêter la séance</button>`,
   {
@@ -142,6 +156,7 @@ function dessinerEtape() {
     mal: () => douleur(e.id),
     stop: () => { if (confirm('Arrêter ? La séance ne sera pas comptée.')) accueil(); },
   });
+  animer(ecran.querySelector('.dessins'), e.id, e.niveau, () => cours?.pause);
 }
 
 function douleur(id) {
@@ -154,7 +169,7 @@ function douleur(id) {
     e.id = neuf;
     if (e.niveau) {
       e.niveau = niveauDe(neuf, etat.palier, etat.niveaux);
-      [e.duree, e.repos] = TEMPS[NIVEAUX[neuf][0]][e.niveau - 1];
+      [e.duree, e.repos] = tempsDe(neuf, e.niveau, cours.courte);
     }
   });
   cours.phase = 'pret'; cours.pause = true; cours.reste = 10;
@@ -179,7 +194,7 @@ function bilan() {
   const noter = ressenti => {
     // La version courte ne fait pas monter de palier, mais « dur » le fait descendre
     if (!courte || ressenti === 'dur') Object.assign(etat, ajuster(etat, ressenti));
-    etat.seances.push({ date: jour(), nom, minutes, ressenti });
+    etat.seances.push({ date: jour(), nom, minutes, ressenti, courte });
     ecrire(); accueil();
   };
   afficher(`
@@ -193,34 +208,43 @@ function bilan() {
 
 // ---------- Exercices et niveaux ----------
 function exercices() {
-  const ids = [...new Set(SEANCES.flatMap(s => s.circuit.flat()))];
+  const ids = [...new Set(SEANCES.flatMap(s => s.circuit))];
   afficher(`
     <h1>Les exercices</h1>
-    <p>« Auto » suit ton palier. Touche un niveau pour le fixer.</p>
-    ${ids.map(id => {
-      const actif = niveauDe(id, etat.palier, etat.niveaux);
-      return `<div class="carte"><h2>${EXOS[id].nom}</h2>
-        ${[1, 2, 3].map(n => {
-          const [effort, repos] = TEMPS[NIVEAUX[id][0]][n - 1];
-          return `<button class="choix ${n === actif ? 'actif' : ''}" data-a="niveau" data-id="${id}" data-n="${n}">
-            <b>Niveau ${n}</b> · ${effort} s, pause ${repos} s<br>${NIVEAUX[id][n]}</button>`;
-        }).join('')}
-        ${etat.niveaux[id] ? `<button class="discret" data-a="auto" data-id="${id}">Revenir à Auto</button>` : ''}</div>`;
+    <p>Touche un exercice pour voir le mouvement et choisir son niveau.</p>
+    ${ids.map(id => `<button class="choix" data-a="voir" data-id="${id}"><b>${EXOS[id].nom}</b><br>
+      <span class="doux">niveau ${niveauDe(id, etat.palier, etat.niveaux)}${etat.niveaux[id] ? ', fixé' : ''}</span></button>`).join('')}
+    <button data-a="retour">Retour</button>`,
+  { voir: b => fiche(b.dataset.id), retour: accueil });
+}
+
+function fiche(id) {
+  const actif = niveauDe(id, etat.palier, etat.niveaux);
+  afficher(`
+    <h1>${EXOS[id].nom}</h1>
+    <div class="dessins"></div>
+    ${erreurs(id)}
+    <p>${EXOS[id].aide}</p>
+    <p class="doux">${etat.niveaux[id] ? 'Niveau fixé par toi.' : 'Auto : le niveau suit ton palier.'} Touche un niveau pour le fixer.</p>
+    ${[1, 2, 3].map(n => {
+      const [effort, repos] = tempsDe(id, n);
+      return `<button class="choix ${n === actif ? 'actif' : ''}" data-a="niveau" data-n="${n}">
+        <b>Niveau ${n}</b> · ${effort} s, pause ${repos} s<br>${NIVEAUX[id][n]}</button>`;
     }).join('')}
+    ${etat.niveaux[id] ? '<button class="discret" data-a="auto">Revenir à Auto</button>' : ''}
     <button data-a="retour">Retour</button>`,
   {
-    niveau: b => changer(b.dataset.id, Number(b.dataset.n)),
-    auto: b => changer(b.dataset.id),
-    retour: accueil,
+    niveau: b => changer(id, Number(b.dataset.n)),
+    auto: () => changer(id),
+    retour: exercices,
   });
+  animer(ecran.querySelector('.dessins'), id, actif);
 }
 
 function changer(id, n) {
-  const y = window.scrollY;
   if (n) etat.niveaux = { ...etat.niveaux, [id]: n };
   else delete etat.niveaux[id];
-  ecrire(); exercices();
-  window.scrollTo(0, y);
+  ecrire(); fiche(id);
 }
 
 // ---------- Suivi ----------
@@ -299,7 +323,7 @@ function importer() {
     try {
       const d = JSON.parse(await f.files[0].text());
       if (!Array.isArray(d.seances) || !Array.isArray(d.pesees) || !d.pesees.length || !d.but) throw 0;
-      etat = { ...VIDE, ...d }; ecrire(); accueil();
+      etat = adapter(d); ecrire(); accueil();
     } catch { alert('Ce fichier n’est pas une sauvegarde de l’app.'); }
   };
   f.click();

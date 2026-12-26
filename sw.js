@@ -1,6 +1,6 @@
 // Réseau d'abord (pour recevoir les mises à jour), copie locale si hors ligne.
 const CACHE = 'sport';
-const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'plan.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
+const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'plan.js', 'bonhomme.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)));

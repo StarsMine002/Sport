@@ -35,6 +35,8 @@ progress { width: 100%; height: 6px; accent-color: var(--accent); }
 .oui { color: var(--accent); }
 .tete { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .tete h2 { margin: 0; line-height: 1.3; }
+.dessins.petit svg { max-width: 130px; }
+nav button { padding: 14px 4px; font-size: .95rem; }
 #chrono { font-size: 4rem; font-weight: 300; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .courbe { width: 100%; }
 .courbe polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; }
@@ -44,3 +46,18 @@ progress { width: 100%; height: 6px; accent-color: var(--accent); }
 .niveau { background: var(--carte); border-radius: 12px; padding: 10px 14px; }
 button.choix { text-align: left; font-size: .9rem; background: none; }
 button.choix.actif { border: 2px solid var(--accent); }
+button:disabled { opacity: .4; }
+button.geant { font-size: 1.8rem; padding: 24px; }
+.centre { text-align: center; }
+.grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.grille button { margin: 0; }
+#cote { min-height: 1.6em; margin: 0 0 8px; color: var(--chaud); font-weight: 600; }
+.corpsZones { display: block; width: 100%; max-width: 300px; margin: 8px auto; }
+.corpsZones circle { fill: #333a42; }
+.corpsZones g { cursor: pointer; }
+.corpsZones g rect { fill: #333a42; stroke: #56606a; }
+.corpsZones g.plein rect { fill: color-mix(in srgb, var(--accent) var(--force), #333a42); }
+.corpsZones g.pris rect { fill: var(--accent); }
+.corpsZones text { fill: var(--texte); font-size: 11px; font-weight: 700; text-anchor: middle; }
+.corpsZones .pris text { fill: #10140f; }
+.corpsZones .nom { fill: var(--doux); font-size: 9px; font-weight: 400; }

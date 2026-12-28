@@ -39,19 +39,11 @@ function membre(a, A, B, k, l, sens, { arc, depuis }) {
   return sens ? plier(a, bout, l, sens) : { pli: entre(a, bout, 0.5), bout };
 }
 
-const filmDe = (e, niveau) => (niveau === 1 && e.film1) || e.film;
-
-// Durées réelles : le cardio accélère avec le niveau, la force ralentit au niveau 3.
-function facteur(e, niveau) {
-  if (!niveau || e.fixe) return 1;
-  return (e.cardio ? [1.4, 1, 0.75] : [1, 1, 1.5])[niveau - 1];
-}
-
-export function squelette(id, secondes = 0, niveau) {
-  const e = EXOS[id], film = filmDe(e, niveau), f = facteur(e, niveau);
+export function squelette(id, secondes = 0) {
+  const e = EXOS[id], film = e.film;
   // Chaque image : [pose, secondes pour y arriver, secondes de tenue]
-  const total = film.reduce((s, i) => s + i[1] + i[2], 0) * f;
-  let t = (secondes % total) / f, i = 0;
+  const total = film.reduce((s, i) => s + i[1] + i[2], 0);
+  let t = secondes % total, i = 0;
   while (i < film.length - 1 && t >= film[i][1] + film[i][2]) { t -= film[i][1] + film[i][2]; i++; }
   let k = film[i][1] ? Math.min(1, t / film[i][1]) : 1;
   if (!e.continu) k = k * k * (3 - 2 * k);
@@ -85,8 +77,8 @@ function pied(e, { pli, bout }, cote, secondes) {
   return [bout[0] + y * 6, Math.min(94, bout[1] - x * 6)];
 }
 
-function corps(id, secondes, niveau) {
-  const e = EXOS[id], s = squelette(id, secondes, niveau);
+function corps(id, secondes) {
+  const e = EXOS[id], s = squelette(id, secondes);
   const l = (...pts) => `<polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`;
   const bras = (o, m) => l(o, m.pli, m.bout);
   const jambe = (o, p, c) => l(o, p.pli, p.bout, pied(e, p, c, secondes));
@@ -100,24 +92,25 @@ const DECORS = {
   assis: '<path d="M2 74H42V82H2M2 82V94M38 82V94M42 82H2"/>',            // assis au bord du lit
   cadre: '<path d="M70 78H98M70 78V86H98M74 86V94M80 78V72H98"/>',         // mains sur le cadre
   meuble: '<path d="M70 94V54H96V94M70 67H96M70 80H96"/>',
+  serviette: '<path d="M60 73L78 91"/>',
   meubleG: '<path d="M26 94V54H2V94M26 67H2M26 80H2"/>',
 };
 
-export function dessin(id, niveau, secondes = 0) {
+export function dessin(id, secondes = 0) {
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="decor"><path d="M2 96H98"/>${DECORS[EXOS[id].decor] ?? ''}</g>`
-    + `<g class="corps">${corps(id, secondes, niveau)}</g></svg>`;
+    + `<g class="corps">${corps(id, secondes)}</g></svg>`;
 }
 
 // Anime le dessin de « boite » tant qu'il est à l'écran. figer() vrai = le mouvement s'arrête.
-export function animer(boite, id, niveau, figer = () => false) {
-  boite.innerHTML = dessin(id, niveau);
+export function animer(boite, id, figer = () => false) {
+  boite.innerHTML = dessin(id);
   const g = boite.querySelector('.corps');
   let avant, temps = 0;
   requestAnimationFrame(function image(t) {
     if (!g.isConnected) return;
     if (avant !== undefined && !figer()) {
       temps += Math.min(0.1, (t - avant) / 1000);
-      g.innerHTML = corps(id, temps, niveau);
+      g.innerHTML = corps(id, temps);
     }
     avant = t;
     requestAnimationFrame(image);
